@@ -7,7 +7,7 @@ Limits are applied per endpoint class rather than as one global budget, so a
 burst of order placement cannot exhaust the allowance you need to sign in, and a
 scripted retry loop on one endpoint cannot lock you out of the rest of the API.
 
-Every limit below is enforced server-side. The `/pythia` cancel budget can be lifted for a market maker on request (see [If you need more](#if-you-need-more)); every other limit is the same for every account.
+Every limit below is enforced server-side. The order budgets depend on your order rate tier, which you can ask to raise (see [Order rate tiers](#order-rate-tiers)); every other limit is the same for every account.
 
 ## What you get back
 
@@ -24,7 +24,7 @@ throttled or not:
 
 | Header | Value |
 |---|---|
-| `X-RateLimit-Limit` | The allowance for this window |
+| `X-RateLimit-Limit` | The allowance for this window (for orders, your own limit) |
 | `X-RateLimit-Remaining` | Requests left in it |
 | `X-RateLimit-Reset` | Unix time (seconds) when the window resets |
 
@@ -85,17 +85,17 @@ Keyed **per member**.
 
 | Endpoints | Allowance |
 |---|---|
-| `POST /atlas/account/orders` (signed orders)<br/>`POST /atlas/account/orders/batch`<br/>`POST /atlas/account/orders/{id}/replace` | 600 per minute, **shared**; a batch counts one per order in it |
-| `POST /pythia/orders/{id}/cancel`<br/>`POST /pythia/orders/cancel` | 600 per minute, **shared** by both |
+| `POST /atlas/account/orders` (signed orders)<br/>`POST /atlas/account/orders/batch`<br/>`POST /atlas/account/orders/{id}/replace` | Your [order rate limit](#order-rate-tiers) per minute (600 on Standard), **shared**; a batch counts one per order in it |
+| `POST /pythia/orders/{id}/cancel`<br/>`POST /pythia/orders/cancel` | Your order rate limit per minute, **shared** by both |
 | `POST /atlas/account/wallet/relay` | 30 per 5 minutes |
-| `POST /atlas/account/wallet/passkey`<br/>`POST /atlas/account/wallet/owners`<br/>`POST /atlas/account/wallet/session-key`<br/>`DELETE /atlas/account/wallet/session-key`<br/>`POST /atlas/account/market_requests` | 5 per hour, per URL |
+| `POST /atlas/account/wallet/passkey`<br/>`POST /atlas/account/wallet/owners`<br/>`POST /atlas/account/wallet/session-key`<br/>`DELETE /atlas/account/wallet/session-key`<br/>`POST /atlas/account/market_requests`<br/>`POST /atlas/account/order_rate/requests` | 5 per hour, per URL |
 | `POST /atlas/account/bridge/transfers/{id}/consent` | 10 per minute |
 | `GET /atlas/account/bridge/withdraw/quote` | 10 per minute |
 | `POST /atlas/account/onramp/checkout-sessions` | 20 per 10 minutes |
 | `GET /atlas/account/onramp/checkout-sessions/{uid}` | 60 per 10 minutes, across all checkouts |
 
-Order placement is the loosest limit on the API at ten per second sustained,
-because it is the one endpoint where a legitimate client is genuinely fast.
+Order placement is the loosest limit on the API, ten per second sustained on
+Standard, because it is the one endpoint where a legitimate client is genuinely fast.
 
 The signed-order budget on `/atlas` and the engine budget on `/pythia` are
 **separate**. Placing a signed order counts against the `/atlas` budget only;
@@ -145,9 +145,30 @@ Three rules that matter more than the curve:
 - **Never retry a 429 immediately**, even once. On the endpoints with a block, an immediate retry lands inside the block and is refused.
 - **Do not retry a `422`**, with three exceptions. It is a validation failure, and the same body will fail every time — except `market.order.tokens_settling`, a sell of shares still settling on-chain, which succeeds once the match confirms, and `Unable to verify member safe readiness` and `Unable to verify signed_order signature`, which mean Calibri could not complete the check. Otherwise only `429`, `5xx` and network errors are worth retrying.
 
-## If you need more
+## Order rate tiers
 
-Order placement at 600/minute is sized for a quoting client and is the same for every
-account. If you are building something that needs more — a market maker quoting across
-many markets — tell us at
-[support.calibri.io/contact](https://support.calibri.io/contact).
+The two order budgets above (signed orders on `/atlas`, cancels on `/pythia`) use your
+account's order rate limit: the number of order actions a minute your tier allows.
+
+| Tier | Order actions per minute |
+|---|---|
+| Standard (every account to start with) | 600 |
+| Pro | 3,000 |
+| Market maker | 30,000 |
+
+We may also set a custom number for your account. The same limit applies to your
+session and to every API key on the account, and `X-RateLimit-Limit` on order
+responses states it.
+
+`GET /atlas/account/order_rate` returns your tier, your limit (`limit_per_minute`), the
+tiers and any request waiting for review.
+
+### If you need more
+
+Ask for Pro or Market maker with `POST /atlas/account/order_rate/requests`, saying why
+(`reason`) and how you will use it (`intended_use`: what places the orders, how many
+markets, how often), or from **Settings → Security** in the app (under API keys). We review each request
+and may grant a different tier or a custom number. One request can wait for review at a
+time (a second is refused with `409`); `GET /atlas/account/order_rate/requests` shows
+each one's status and our note. A new limit applies from your next request once it is
+granted.
