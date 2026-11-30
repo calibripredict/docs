@@ -71,6 +71,10 @@ A `post_only` order that would take liquidity is not refused with an error: it i
 | `wallet.deposit_required` | 409 | `?setup=1`, preparing a trading key, or a relay before your Safe's first deposit (a change to its signing keys is still relayed). Fund it first |
 | `wallet.deploying` | 409 | Funded, but the Safe is still being created; same calls. Retry shortly |
 | `relay.nonce_mismatch` | 422 | The relayed signature does not sign this transaction at the `nonce` sent (or the Safe's current nonce, when `nonce` is omitted) — including a signature from a key that is not an owner of your Safe |
+| `merge.bad_call` | 422 | A relayed `mergePositions` call could not be read, its partition is not `[1, 2]`, or the amount is 0. See [Merging positions](/non-custodial/merging-positions) |
+| `merge.unknown_market` | 422 | The merge's condition is not a Calibri market |
+| `merge.market_state` | 422 | The market is not open for merges (from `determined` on, redeem instead) |
+| `merge.not_enough_pairs` | 422 | More pairs than you have free; `max` gives the most you can merge now |
 | `This wallet needs more than one signature, which Calibri does not support.` | 422 | The Safe's threshold was raised above 1 |
 | `signed_order maker is not a Safe registered to this member` / `signed_order maker must be the member safe wallet` | 422 | The `maker` is not your Safe (type `3` / type `2`) |
 | `This wallet is not registered to your account yet. Open your wallet, then try again.` | 422 | Type `2`: your Safe is not registered yet — read `GET /account/wallet`, which registers it |
