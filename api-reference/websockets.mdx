@@ -73,7 +73,7 @@ connection for market data next to a private one for its account.
 ## Channel reference
 
 `{market}` is a market id; `{period}` a k-line period; `{symbol}` a product id
-such as `BTC-USD`.
+such as `ETH-USD`.
 
 | Stream | Auth | Payload |
 |---|---|---|
@@ -83,7 +83,7 @@ such as `BTC-USD`.
 | `{market}.trades` | none | Public trade tape (matched contracts), including `taker_side` |
 | `{market}.ticker` | none | Rolling 24h figures — the same object as `GET /public/markets/{market}/ticker` |
 | `{market}.status` | none | The market's public state, pushed when it changes — including a community market's resolution phase |
-| `crypto.{symbol}` | none | Underlying-asset price ticks |
+| `crypto.{symbol}` | none | Underlying-asset price ticks, for Coinbase-fed assets (not BTC-USD) |
 | `order` | signed | Your order create / update / fill / cancel events |
 | `contract` | signed | Your own fills |
 | `balance` | signed | Your balance changes |
@@ -238,19 +238,27 @@ See [Authentication](/api-reference/authentication) for the canonical message.
 
 ## Underlying price feed
 
-`?stream=crypto.{symbol}` republishes each asset's own feed: Chainlink for BTC-USD,
-Coinbase for the other assets — the source its markets settle against, except a
-BTC-USD market listed while BTC-USD still settled on Coinbase (see
-[How markets are resolved](/concepts/resolution-sources#the-chart-and-the-settlement-come-from-the-same-place)).
+`?stream=crypto.{symbol}` republishes a Coinbase-fed asset's own feed, the source its
+markets settle against.
+
+<Note>
+  **BTC-USD is not available through the API.** Its price comes from Chainlink Data Streams,
+  which Calibri licenses for display on calibri.io only, so the `crypto.BTC-USD` stream and
+  the BTC-USD price history endpoints are not served to API clients. A settled window's
+  price to beat and final price are in the market's `price_settlement`, and anyone can check
+  them with Chainlink's Settlement Verifier on
+  [data.chain.link](https://data.chain.link/streams/btc-usd-twap-60s-streams). For a live
+  feed, connect to Chainlink Data Streams with your own key.
+</Note>
 
 ```json
 {
-  "crypto.BTC-USD": {
-    "product_id": "BTC-USD",
-    "price": 64231.7,
+  "crypto.ETH-USD": {
+    "product_id": "ETH-USD",
+    "price": 3231.7,
     "timestamp": 1795000123,
     "bucket_start": 1795000000,
-    "bucket_open": 64200.0,
+    "bucket_open": 3230.0,
     "bucket_seconds": 300
   }
 }
