@@ -100,6 +100,12 @@ which applies — `underlying.source` is `chainlink` and `settles_on` is
   The live line is for **drawing**. Settlement reads the TWAP at the stated second, not the live line.
 </Note>
 
+The Chainlink feed is licensed for display on calibri.io, so the BTC-USD chart and live
+price are on the site only, not in the API. Each settled window shows its price to beat
+and final price, with **Verify on Chainlink**: the stream's page on data.chain.link, whose
+Settlement Verifier shows the price Chainlink reported at any 5-minute boundary from the
+last 30 days (at least 15 minutes old).
+
 ### No retroactive corrections
 
 **This is the important one.**

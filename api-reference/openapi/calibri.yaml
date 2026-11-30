@@ -417,17 +417,17 @@ paths:
   /api/v2/pythia/public/assets/{symbol}/candles:
     get:
       description: |-
-        The candles for one product, from that product's feed. For a Coinbase
-        product, Coinbase's own published candles, stored verbatim — not
-        recomputed from sampled ticks. For BTC-USD, candles built from the
-        Chainlink 60-second TWAP at whole seconds. A market settles on the same
-        numbers, except a BTC-USD market listed while BTC-USD still settled on
-        Coinbase: it settles on Coinbase candles, while new BTC-USD candles here
-        come from Chainlink.
+        The candles for one product, from that product's feed: Coinbase's own
+        published candles, stored verbatim — not recomputed from sampled ticks.
 
         Paged BACKWARD only: send the returned next_to as the new to.
+
+        Products fed from Chainlink Data Streams (BTC-USD) are not served here:
+        their series is licensed for display on Calibri only, and this route
+        answers 404 `public.asset.not_available` for them. A market's settled
+        price to beat and final price stay public in its `price_settlement`.
       parameters:
-        - description: Product id, e.g. BTC-USD
+        - description: Coinbase product id, e.g. ETH-USD
           in: path
           name: symbol
           required: true
@@ -461,6 +461,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Bad Request
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
       summary: Asset candles
       tags:
         - Assets
@@ -475,8 +481,13 @@ paths:
         `t` is Unix seconds, matching the live websocket tick, so a historical
         fetch and a live subscription concatenate without a time conversion in
         the middle.
+
+        Products fed from Chainlink Data Streams (BTC-USD) are not served here:
+        their series is licensed for display on Calibri only, and this route
+        answers 404 `public.asset.not_available` for them. A market's settled
+        price to beat and final price stay public in its `price_settlement`.
       parameters:
-        - description: Coinbase product id, e.g. BTC-USD
+        - description: Coinbase product id, e.g. ETH-USD
           in: path
           name: symbol
           required: true
@@ -512,6 +523,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Bad Request
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
       summary: Asset ticks
       tags:
         - Assets
@@ -529,8 +546,13 @@ paths:
         bucket closed and can no longer change. In the seconds between, complete
         is true while close is still mid-formation — do not present an
         unconfirmed close as final.
+
+        Products fed from Chainlink Data Streams (BTC-USD) are not served here:
+        their series is licensed for display on Calibri only, and this route
+        answers 404 `public.asset.not_available` for them. A market's settled
+        price to beat and final price stay public in its `price_settlement`.
       parameters:
-        - description: Coinbase product id, e.g. BTC-USD
+        - description: Coinbase product id, e.g. ETH-USD
           in: path
           name: symbol
           required: true
@@ -560,6 +582,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Bad Request
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not Found
       summary: Asset window
       tags:
         - Assets
@@ -2794,7 +2822,7 @@ components:
           example: 1722950399
           type: integer
         symbol:
-          example: BTC-USD
+          example: ETH-USD
           type: string
       type: object
     AssetPricesResponse:
@@ -2816,7 +2844,7 @@ components:
           type: array
           uniqueItems: false
         symbol:
-          example: BTC-USD
+          example: ETH-USD
           type: string
         to:
           example: 1722950400
@@ -2844,7 +2872,7 @@ components:
     AssetWindowResponse:
       properties:
         close:
-          example: 65400.5
+          example: 3240.5
           type: number
         complete:
           description: 'Complete: the window is over BY THE CLOCK.'
@@ -2863,20 +2891,20 @@ components:
           example: 300
           type: integer
         high:
-          example: 65450.75
+          example: 3245.75
           type: number
         low:
-          example: 65300.5
+          example: 3230.5
           type: number
         open:
           description: |-
             Omitted when the data for this bucket is not available yet, which is
             normal in the first seconds of a window. Omitted rather than zeroed so a
             client shows a placeholder instead of drawing a $0.00 open.
-          example: 65380.25
+          example: 3238.25
           type: number
         symbol:
-          example: BTC-USD
+          example: ETH-USD
           type: string
         window_end:
           example: 1722950700
@@ -2964,16 +2992,16 @@ components:
     CandlePoint:
       properties:
         c:
-          example: 65400.5
+          example: 3240.5
           type: number
         h:
-          example: 65450.75
+          example: 3245.75
           type: number
         l:
-          example: 65300.5
+          example: 3230.5
           type: number
         o:
-          example: 65380.25
+          example: 3238.25
           type: number
         t:
           example: 1722950400
@@ -4415,7 +4443,7 @@ components:
     PricePoint:
       properties:
         p:
-          example: 65400.5
+          example: 3240.5
           type: number
         t:
           example: 1722950400
