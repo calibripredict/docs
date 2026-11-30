@@ -1573,6 +1573,103 @@ paths:
         - Positions
       security:
         - apiKey: []
+  /api/v2/atlas/account/order_rate:
+    get:
+      description: Your order rate tier and the number of order actions (creates and cancels; a batch counts each order) you may make a minute, which order responses also state in `X-RateLimit-Limit`. Over it, order requests answer 429 until the minute resets (`X-RateLimit-Reset`). `tiers` lists the tiers and their numbers; `pending_request` is your request waiting for review, if any.
+      parameters: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRateEntity'
+          description: ''
+      summary: Your order rate limit
+      tags:
+        - Other
+      security:
+        - apiKey: []
+  /api/v2/atlas/account/order_rate/requests:
+    get:
+      description: Your requests for a higher order rate tier, newest first, with their review status and, once reviewed, the tier granted and the reviewer's note. Pagination in the `Page`, `Per-Page` and `Total` headers.
+      parameters:
+        - description: Rows per page. Defaults to 25, capped at 100.
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 25
+            maximum: 100
+            minimum: 1
+            type: integer
+        - in: query
+          name: page
+          required: false
+          schema:
+            default: 1
+            minimum: 1
+            type: integer
+        - in: query
+          name: status
+          required: false
+          schema:
+            enum:
+              - pending
+              - approved
+              - rejected
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/OrderRateRequestEntity'
+                type: array
+          description: ''
+      summary: Your order rate requests
+      tags:
+        - Other
+      security:
+        - apiKey: []
+    post:
+      description: Ask for the Pro or Market maker tier, saying why and how you will use it. An operator reviews it and may grant a different tier or a custom number. One request may wait for review at a time (409 while one does); 5 submissions an hour.
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRateRequestCreateRequest'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderRateRequestEntity'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: You already have a request waiting for review
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: You are already on that tier, or the tier cannot be asked for
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: More than 5 submissions an hour
+      summary: Ask for a higher order rate tier
+      tags:
+        - Other
+      security:
+        - apiKey: []
   /api/v2/atlas/account/orders:
     post:
       description: 'Places a non-custodial order. `signed_order` is an EIP-712 signature over the CTF Exchange Order struct. Calibri validates it — a signature it cannot verify is rejected rather than placed — then places the order with the signature attached. Placing a buy locks the stake PLUS the maximum taker fee the fill could incur, except a post-only buy, which can only rest and reserves no fee; the unused reserve is released. A sell reserves no fee: its taker fee comes out of the proceeds. PASSKEY WALLETS: a passkey signs only in a browser on a device that holds it, and a browser-held session key cannot be read out of the browser, so neither can sign from a script. To place orders programmatically, add a SIGNING KEY to your wallet (Settings → Trading → Your wallet → Signing keys) — an address you hold the key for, which becomes an owner of the same Safe. Orders stay `signature_type` 3 with maker == signer == the Safe; the signature becomes a standard Safe owner signature over the EIP-712 `SafeMessage(bytes message)` whose message is `abi.encode(orderHash)`, in a domain of (chainId, the Safe). Signing the order hash directly always fails. MARKET ORDERS AND EXPIRY: a market-style order is a limit at a price ceiling; send `ioc: true` and the unfilled remainder is refunded rather than rested. The signature''s `expiration` is enforced by the engine — it never matches an order within 30 seconds of its expiry (a fill must settle on-chain before the signature lapses), cancels and refunds a resting order at that point, and rejects an order that arrives inside that window (`market.order.expired`).'
@@ -1600,7 +1697,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEntity'
-          description: Signature or validation failure
+          description: 'Signature or validation failure. `wallet.modified`: your wallet was changed outside Calibri (a module, guard, fallback handler, implementation, owner or threshold Calibri did not set) and takes no orders until support has reviewed it.'
       summary: Place a signed order
       tags:
         - Trade
@@ -1744,6 +1841,99 @@ paths:
                 $ref: '#/components/schemas/ErrorEntity'
           description: '`market_ids` holds a non-numeric id or more than the cap'
       summary: Your positions
+      tags:
+        - Positions
+      security:
+        - apiKey: []
+  /api/v2/atlas/account/positions/merges:
+    get:
+      description: Your merges of YES and NO pairs back into USDC (relayed through `POST /account/wallet/relay`, or sent from your wallet directly) and your splits of USDC into pairs, newest first. A merge is `submitted` when relayed, `confirmed` once the chain has it, and `booked` when the USDC is in your balance; `failed` means nothing was merged. Pagination in the `Page`, `Per-Page` and `Total` headers.
+      parameters:
+        - description: Rows per page. Defaults to 25, capped at 100.
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 25
+            maximum: 100
+            minimum: 1
+            type: integer
+        - in: query
+          name: page
+          required: false
+          schema:
+            default: 1
+            minimum: 1
+            type: integer
+        - in: query
+          name: state
+          required: false
+          schema:
+            enum:
+              - submitted
+              - confirmed
+              - booked
+              - failed
+            type: string
+        - in: query
+          name: kind
+          required: false
+          schema:
+            enum:
+              - merge
+              - split
+            type: string
+        - description: Filter to one market, by the engine's market id.
+          example: 14738
+          in: query
+          name: market_id
+          required: false
+          schema:
+            minimum: 1
+            type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PositionMergeEntity'
+                type: array
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: A filter is not valid
+      summary: Your merges and splits
+      tags:
+        - Positions
+      security:
+        - apiKey: []
+  /api/v2/atlas/account/positions/merges/{id}:
+    get:
+      description: One merge or split by id, as the relay answer (`merge.id`) names it. Poll it until `state` is `booked` or `failed`. 404 for an id that is not yours.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PositionMergeEntity'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: No merge of yours has that id
+      summary: One of your merges or splits
       tags:
         - Positions
       security:
@@ -1960,7 +2150,7 @@ paths:
           required: false
           schema:
             type: string
-        - description: Filter by what produced the entry.
+        - description: Filter by what produced the entry. `position_merge` is your own merges of YES and NO pairs into USDC (`type` `merge`), splits of USDC into pairs (`split`), and redemptions of pairs split after the market settled (`redemption`).
           example: trade
           in: query
           name: type
@@ -1974,6 +2164,7 @@ paths:
               - referral_reward
               - maker_reward
               - lp_reward
+              - position_merge
             type: string
         - description: Filter to one asset. Matches either side of the entry, credit or debit.
           example: usdc
@@ -2159,6 +2350,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SafeOwnerPrepareEntity'
           description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: Too many wrong two-factor codes (`identity.session.otp_rate_limited`). One budget covers every place your code is checked, sign-in included; `Retry-After` gives the seconds to wait.
       summary: Add or remove a signing key on your wallet
       tags:
         - Wallet
@@ -2182,7 +2379,7 @@ paths:
         - apiKey: []
   /api/v2/atlas/account/wallet/relay:
     post:
-      description: 'Gasless relay for a Safe transaction you have signed — setup approvals, redeeming winnings, or moving USDC out. Refused with 422 and a `code`: a withdrawal to another network (a Circle burn) is relayed only with the `quote_id` it was priced under (`bridge_quote_required`); a MultiSend batch may not contain token transfers or approvals to Circle, so send a USDC transfer as a single call (`bridge_quote_required`); DELEGATECALL is accepted only to the MultiSend contract (`delegatecall_not_allowed`); a signature over a different nonce than `nonce` (`relay.nonce_mismatch`). Refused with 409 when another of your transactions still confirming holds that nonce (`relay.nonce_in_use`) or it is already spent (`relay.nonce_spent`): read `GET /account/wallet/nonce` and sign again. Before your first deposit only changes to your Safe''s signing keys are relayed — anything else is refused with 409 `wallet.deposit_required`, and with 409 `wallet.deploying` until Calibri has created the Safe. 202 means the transaction was sent but its outcome is not known yet. The operator executes and pays the gas; it cannot act without your signature. The Safe must be your own.'
+      description: 'Gasless relay for a Safe transaction you have signed — setup approvals, redeeming winnings, or moving USDC out. Refused with 422 and a `code`: a withdrawal to another network (a Circle burn) is relayed only with the `quote_id` it was priced under (`bridge_quote_required`); a MultiSend batch may not contain token transfers or approvals to Circle, so send a USDC transfer as a single call (`bridge_quote_required`); DELEGATECALL is accepted only to the MultiSend contract (`delegatecall_not_allowed`); any call that is not one Calibri sends, alone or in a MultiSend batch (`relay.call_not_allowed`) — the relayed calls are redeeming and transferring outcome tokens, approving the exchange or the auto-redeemer on the conditional tokens, USDC transfers to addresses outside the protocol (a community payment to the operator relays as its prepared intent) and USDC approvals to the exchange, matcher or operator, adding or removing a signing key at threshold 1 and the session-key handler on your Safe, and session-key grants and revocations; a signature over a different nonce than `nonce` (`relay.nonce_mismatch`); a wallet changed outside Calibri (a module, guard, fallback handler, implementation, owner or threshold Calibri did not set) relays only withdrawals and redemptions until support has reviewed it (`wallet.modified`). Merging YES and NO pairs back into USDC (`mergePositions` on the conditional tokens, USDC collateral, as a single call and never inside a MultiSend) is relayed only where merges are switched on, and refused with 422: `merge.bad_call` (a partition other than [1, 2], or an amount of zero), `merge.unknown_market`, `merge.market_state` (merges are relayed while the market is active, closed, resolving, proposed or escalated; once it is determined, claim your winnings instead) or `merge.not_enough_pairs` (more pairs than you hold free of resting sells and unsettled buys, less your merges still pending; `max` gives the most you can merge). The 200 and 202 answers to a relayed merge carry `merge` with its id and state. Refused with 409 when another of your transactions still confirming holds that nonce (`relay.nonce_in_use`) or it is already spent (`relay.nonce_spent`): read `GET /account/wallet/nonce` and sign again. Before your first deposit only changes to your Safe''s signing keys are relayed — anything else is refused with 409 `wallet.deposit_required`, and with 409 `wallet.deploying` until Calibri has created the Safe. 202 means the transaction was sent but its outcome is not known yet. The operator executes and pays the gas; it cannot act without your signature. The Safe must be your own.'
       parameters: []
       requestBody:
         content:
@@ -6763,6 +6960,173 @@ components:
         - created_at
         - updated_at
       type: object
+    OrderRateEntity:
+      properties:
+        custom_limit:
+          description: A custom number set for you, replacing your tier's; null when none.
+          example: null
+          type:
+            - number
+            - 'null'
+        exempt:
+          example: false
+          type: boolean
+        limit_per_minute:
+          description: 'Order actions (creates + cancels, a batch counting each order) you may make a minute: what `X-RateLimit-Limit` states on order responses. Null when you are exempt.'
+          example: 600
+          type:
+            - number
+            - 'null'
+        pending_request:
+          anyOf:
+            - $ref: '#/components/schemas/OrderRateRequestEntity'
+            - type: 'null'
+          description: Your request waiting for review, if any. One at a time.
+        tier:
+          description: Your tier.
+          example: standard
+          type: string
+        tier_limit:
+          description: Your tier's number of order actions a minute (0 for exempt).
+          example: 600
+          type:
+            - number
+            - 'null'
+        tier_name:
+          example: Standard
+          type: string
+        tiers:
+          description: 'Every tier but exempt (an internal tier), with its number: Standard, and the two you can ask for, Pro and Market maker.'
+          items:
+            $ref: '#/components/schemas/OrderRateTierEntity'
+          type: array
+      required:
+        - tier
+        - tier_name
+        - tier_limit
+        - custom_limit
+        - limit_per_minute
+        - exempt
+        - tiers
+        - pending_request
+      type: object
+    OrderRateRequestCreateRequest:
+      properties:
+        intended_use:
+          description: 'How you will use it: what places the orders, how many markets, how often. 20–2000 characters.'
+          example: A quoting bot on the API re-pricing 20 markets every 2 seconds.
+          maxLength: 2000
+          minLength: 20
+          type: string
+        reason:
+          description: Why you need a higher limit. 20–2000 characters.
+          example: I quote both sides of the weekly crypto markets and re-price on every tick.
+          maxLength: 2000
+          minLength: 20
+          type: string
+        requested_tier:
+          description: The tier you ask for.
+          enum:
+            - pro
+            - market_maker
+          example: pro
+          type: string
+      required:
+        - requested_tier
+        - reason
+        - intended_use
+      type: object
+    OrderRateRequestEntity:
+      properties:
+        admin_notes:
+          description: The reviewer's note, once reviewed.
+          example: Approved for Pro.
+          type:
+            - string
+            - 'null'
+        approved_limit:
+          description: A custom number of order actions a minute granted in place of the tier's, if any.
+          example: null
+          type:
+            - number
+            - 'null'
+        approved_tier:
+          description: 'The tier granted, once approved: the one asked for or a lower one.'
+          enum:
+            - standard
+            - pro
+            - market_maker
+          example: pro
+          type:
+            - string
+            - 'null'
+        created_at:
+          example: '2026-11-28T09:00:00Z'
+          type: string
+        id:
+          example: 42
+          type: number
+        intended_use:
+          example: A quoting bot re-pricing 20 markets every 2 seconds through the API.
+          type: string
+        reason:
+          example: I quote both sides of the weekly crypto markets.
+          type: string
+        requested_tier:
+          enum:
+            - pro
+            - market_maker
+          example: pro
+          type: string
+        reviewed_at:
+          example: null
+          type:
+            - string
+            - 'null'
+        status:
+          enum:
+            - pending
+            - approved
+            - rejected
+          example: pending
+          type: string
+        updated_at:
+          example: '2026-11-28T09:00:00Z'
+          type: string
+      required:
+        - id
+        - requested_tier
+        - reason
+        - intended_use
+        - status
+        - approved_tier
+        - approved_limit
+        - admin_notes
+        - created_at
+        - updated_at
+        - reviewed_at
+      type: object
+    OrderRateTierEntity:
+      properties:
+        limit_per_minute:
+          description: Order actions (creates + cancels) a minute on this tier.
+          example: 3000
+          type: number
+        name:
+          example: Pro
+          type: string
+        tier:
+          enum:
+            - standard
+            - pro
+            - market_maker
+          example: pro
+          type: string
+      required:
+        - tier
+        - name
+        - limit_per_minute
+      type: object
     PendingRewardsEntity:
       properties:
         currency:
@@ -7049,6 +7413,139 @@ components:
         - realized_pnl
         - updated_at
       type: object
+    PositionMergeEntity:
+      properties:
+        booked_at:
+          description: When it was booked. RFC 3339, UTC.
+          example: '2026-11-29T10:01:12Z'
+          type:
+            - string
+            - 'null'
+        created_at:
+          description: RFC 3339, UTC.
+          example: '2026-11-29T10:00:00Z'
+          type: string
+        failure_reason:
+          description: 'Why a `failed` merge did nothing: the transaction reverted, was dropped, was never sent, or was replaced by another one.'
+          enum:
+            - reverted
+            - dropped
+            - not_broadcast
+            - superseded
+          example: null
+          type:
+            - string
+            - 'null'
+        id:
+          example: 311
+          type: number
+        kind:
+          description: '`merge`: pairs of YES and NO turned back into USDC; `split`: USDC turned into pairs (sent from your wallet directly; the relay does not split).'
+          enum:
+            - merge
+            - split
+          example: merge
+          type: string
+        market:
+          $ref: '#/components/schemas/PositionMergeMarketEntity'
+        market_id:
+          example: 14738
+          type:
+            - number
+            - 'null'
+        pairs:
+          description: Pairs merged or split.
+          example: '6'
+          type: string
+        proceeds:
+          description: USDC a merge credited to your wallet balance. Null until booked, and on a split.
+          example: '6'
+          type:
+            - string
+            - 'null'
+        realized_pnl:
+          description: 'What a merge booked before settlement made on the pairs: `proceeds` less what they cost. Null until booked, on a merge after settlement and on a split.'
+          example: '0.6'
+          type:
+            - string
+            - 'null'
+        state:
+          description: '`submitted`: relayed, waiting for the chain; `confirmed`: done on chain, being booked; `booked`: credited (a merge) or debited (a split); `failed`: nothing happened on chain (see `failure_reason`).'
+          enum:
+            - submitted
+            - confirmed
+            - booked
+            - failed
+          example: booked
+          type: string
+        tx_id:
+          example: 0x9f2c…
+          type:
+            - string
+            - 'null'
+        waiting_on:
+          description: 'While `confirmed`: what booking waits for (the market finishing settlement, a sale of these tokens still confirming, or an earlier wallet movement being booked). It clears by itself.'
+          enum:
+            - settling
+            - inflight
+            - settlement_rows
+            - funding
+          example: null
+          type:
+            - string
+            - 'null'
+      required:
+        - id
+        - kind
+        - state
+        - market_id
+        - market
+        - pairs
+        - proceeds
+        - realized_pnl
+        - tx_id
+        - failure_reason
+        - waiting_on
+        - created_at
+        - booked_at
+      type: object
+    PositionMergeMarketEntity:
+      properties:
+        event_slug:
+          example: btc-updown-5m-1730
+          type:
+            - string
+            - 'null'
+        event_title:
+          example: Bitcoin Up or Down 5m
+          type:
+            - string
+            - 'null'
+        id:
+          example: 14738
+          type:
+            - number
+            - 'null'
+        outcome_labels:
+          description: The market's labels for its two outcomes, `[yes, no]`.
+          example:
+            - 'Yes'
+            - 'No'
+          items:
+            type: string
+          type: array
+        title:
+          example: Will BTC close above its open?
+          type:
+            - string
+            - 'null'
+      required:
+        - id
+        - title
+        - event_slug
+        - event_title
+        - outcome_labels
+      type: object
     PreferencesEntity:
       properties:
         leaderboard_opt_out:
@@ -7238,6 +7735,25 @@ components:
         - last_trade_at
         - last_paid_at
       type: object
+    RelayMergeEntity:
+      properties:
+        id:
+          description: The merge id.
+          example: 311
+          type: number
+        state:
+          description: '`submitted`: relayed, waiting for the chain; `confirmed`: merged on chain, the USDC is being credited; `booked`: credited; `failed`: nothing was merged (the transaction reverted, was not sent, or was replaced).'
+          enum:
+            - submitted
+            - confirmed
+            - booked
+            - failed
+          example: submitted
+          type: string
+      required:
+        - id
+        - state
+      type: object
     RelayRequest:
       properties:
         data:
@@ -7280,6 +7796,9 @@ components:
       type: object
     RelayResultEntity:
       properties:
+        merge:
+          $ref: '#/components/schemas/RelayMergeEntity'
+          description: 'Present when the relayed call merges YES and NO pairs back into USDC: the merge record and its state.'
         relay_id:
           description: An id for this relay.
           example: '1842'
@@ -7700,7 +8219,7 @@ components:
     SettledMarketEntity:
       properties:
         cost:
-          description: 'Everything you paid for the position: collateral for contracts you minted, the price paid for contracts bought from other holders, and the fees charged on your fills.'
+          description: 'Everything you paid for the position: collateral for contracts you minted, the price paid for contracts bought from other holders, the USDC you split into pairs before resolution, and the fees charged on your fills.'
           example: '36.22065'
           type: string
         event_id:
@@ -7736,6 +8255,10 @@ components:
           type:
             - string
             - 'null'
+        merged_pairs:
+          description: Pairs of YES and NO you merged back into USDC before resolution. Their USDC is in `proceeds`.
+          example: '6'
+          type: string
         outcome_labels:
           description: The market’s YES and NO leg names, in that order. `["Yes", "No"]` on a market using the default. With `market_title`, `event_slug` and `side` they name the outcome held without a market read.
           example:
@@ -7749,7 +8272,7 @@ components:
           example: '50'
           type: string
         proceeds:
-          description: What selling part or all of the holding before resolution brought in. Your return on the market is `payout + proceeds − cost`.
+          description: What selling part or all of the holding before resolution brought in, including the USDC your own merges of YES and NO pairs credited. Your return on the market is `payout + proceeds − cost`.
           example: '12.5'
           type: string
         quote_currency:
@@ -7790,6 +8313,10 @@ components:
             - both
           example: 'yes'
           type: string
+        split_pairs:
+          description: Pairs you split from USDC before resolution. The USDC is in `cost`.
+          example: '0'
+          type: string
         token_id:
           description: The on-chain ERC-1155 outcome token for `side`, as a decimal string (a uint256 — do not parse as a number). Null when `side` is `both`, or the market is not registered on-chain.
           example: '46290367595615971082075345757735212412323659961946795890653041366376772822685'
@@ -7816,6 +8343,8 @@ components:
         - fees
         - payout
         - proceeds
+        - merged_pairs
+        - split_pairs
         - quote_currency
         - settlement_status
         - settled_at
