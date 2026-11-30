@@ -76,6 +76,7 @@
               "non-custodial/signed-orders",
               "non-custodial/session-keys",
               "non-custodial/signing-keys",
+              "non-custodial/merging-positions",
               "non-custodial/redeeming-winnings",
               "non-custodial/resolution",
               "non-custodial/withdraw-without-calibri"
