@@ -1939,6 +1939,44 @@ paths:
         - Positions
       security:
         - apiKey: []
+    post:
+      description: 'Turns `amount` pairs of YES and NO you hold CUSTODIALLY in one market back into the same amount of the quote currency, credited to your balance at once. A pair always pays exactly 1 at resolution, so this releases that collateral early; there is no fee and nothing moves on-chain. Only the pairs not reserved by your resting sells can be merged. For pairs in your wallet, sign a merge and relay it with `POST /account/wallet/relay` instead. Available to accounts that trade custodially. Refusals: 404 `merge.unknown_market`; 422 `merge.bad_amount`, `merge.market_state` (resolved or settling), `merge.not_enough_pairs`; 409 `merge.inflight` (a trade of yours in this market is still settling on-chain; retry shortly), `merge.account_held` (your account is held for review); 403 `market.order.custodial_disabled`.'
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustodialMergeRequest'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PositionMergeEntity'
+          description: Booked
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: Not a custodial trading account
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: A trade in this market is still settling
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEntity'
+          description: Refused; `code` says why
+      summary: Merge your custodial pairs
+      tags:
+        - Positions
+      security:
+        - apiKey: []
   /api/v2/atlas/account/positions/merges/{id}:
     get:
       description: One merge or split by id, as the relay answer (`merge.id`) names it. Poll it until `state` is `booked` or `failed`. 404 for an id that is not yours.
@@ -6118,6 +6156,20 @@ components:
         - created_at
         - settled_at
       type: object
+    CreateCustodialMergeRequest:
+      properties:
+        amount:
+          description: 'Pairs to merge: YES and NO you hold custodially in this market, not reserved by resting sells. At most the market’s size decimals.'
+          example: '100'
+          type: string
+        market_id:
+          description: The market.
+          example: 14738
+          type: number
+      required:
+        - market_id
+        - amount
+      type: object
     CreateOrderRequest:
       properties:
         client_order_id:
@@ -7453,13 +7505,21 @@ components:
           description: RFC 3339, UTC.
           example: '2026-11-29T10:00:00Z'
           type: string
+        custody:
+          description: '`self`: from your wallet, on-chain. `custodial`: a merge of the pairs Calibri holds for you (`POST /account/positions/merges`); nothing moves on-chain.'
+          enum:
+            - self
+            - custodial
+          example: self
+          type: string
         failure_reason:
-          description: 'Why a `failed` merge did nothing: the transaction reverted, was dropped, was never sent, or was replaced by another one.'
+          description: 'Why a `failed` merge did nothing: the transaction reverted, was dropped, was never sent, or was replaced by another one; `refused`: a custodial merge Calibri refused (the request said why).'
           enum:
             - reverted
             - dropped
             - not_broadcast
             - superseded
+            - refused
           example: null
           type:
             - string
@@ -7525,6 +7585,7 @@ components:
       required:
         - id
         - kind
+        - custody
         - state
         - market_id
         - market
