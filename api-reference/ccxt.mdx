@@ -1,0 +1,70 @@
+---
+title: "CCXT"
+description: "Trade Calibri markets through CCXT, the open-source trading library."
+---
+
+Calibri has a connector for [CCXT](https://github.com/ccxt/ccxt), so if your
+tooling already speaks CCXT you can add Calibri with a few lines of code. It
+lives in CCXT's prediction-market family, next to Polymarket and Kalshi, and
+covers market data, order books, orders, balances and positions.
+
+<Note>
+  The connector is **waiting for review** in CCXT:
+  [ccxt/ccxt#31370](https://github.com/ccxt/ccxt/pull/31370). Until it is
+  merged and released you can use it straight from the pull request, as shown
+  below. Once it ships, a normal `npm install ccxt` (and the Python, PHP, C# and
+  Go packages) will include it.
+</Note>
+
+## Use it from the pull request
+
+Build the branch behind the pull request (JavaScript / TypeScript):
+
+```bash
+git clone --branch calibri --depth 1 https://github.com/calibripredict/ccxt.git
+cd ccxt
+npm install
+npm run tsBuild
+```
+
+Then point your project at that folder:
+
+```bash
+npm install /path/to/ccxt
+```
+
+## Connect
+
+Calibri is under `ccxt.prediction`. Use an [API key](/api-reference/authentication)
+for anything beyond public market data.
+
+```javascript
+import ccxt from 'ccxt'
+
+const calibri = new ccxt.prediction.calibri({
+  apiKey: process.env.CALIBRI_API_KEY,
+  secret: process.env.CALIBRI_API_SECRET,
+})
+
+// Events matching a search, and every market with its outcomes
+const events = await calibri.fetchEvents({ query: 'bitcoin' })
+const markets = await calibri.fetchMarkets()
+
+// Books are per outcome, e.g. "<MARKET>:YES"
+const yes = markets[0].outcomes[0].outcome
+const book = await calibri.fetchOrderBook(yes)
+
+const balance = await calibri.fetchBalance()
+```
+
+Public calls such as `fetchEvents`, `fetchMarkets` and `fetchOrderBook` need no
+key. To place orders from a [self-custody](/non-custodial/overview) account, also
+pass `privateKey`: the key that signs your orders (see
+[signed orders](/non-custodial/signed-orders)).
+
+## Questions
+
+The connector maps onto the same REST and WebSocket APIs documented here, so
+anything in this reference applies. If something behaves differently through
+CCXT, comment on the [pull request](https://github.com/ccxt/ccxt/pull/31370) or
+contact us.

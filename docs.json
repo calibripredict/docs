@@ -108,6 +108,7 @@
             "pages": [
               "api-reference/introduction",
               "api-reference/quickstart",
+              "api-reference/ccxt",
               "api-reference/authentication",
               "api-reference/errors",
               "api-reference/rate-limits",
